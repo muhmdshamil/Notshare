@@ -11,12 +11,24 @@ export default function TeacherAssignments() {
   const [submissions, setSubmissions] = useState([]);
   const [loadingSubs, setLoadingSubs] = useState(false);
   const [subsError, setSubsError] = useState('');
+  const [showPast, setShowPast] = useState(true);
   const [filters, setFilters] = useState({
     courseId: '',
     searchQuery: ''
   });
   const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState({ title: '', description: '', dueDate: '', courseId: '' });
+  const getLocalISOString = (date) => {
+    const offset = date.getTimezoneOffset() * 60000;
+    const localISOTime = new Date(date - offset).toISOString().slice(0, 16);
+    return localISOTime;
+  };
+
+  const [form, setForm] = useState({ 
+    title: '', 
+    description: '', 
+    dueDate: getLocalISOString(new Date(Date.now() + 86400000)), // Tomorrow local
+    courseId: '' 
+  });
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
 
@@ -38,12 +50,8 @@ export default function TeacherAssignments() {
         setAssignments(Array.isArray(normalizedAssignments) ? normalizedAssignments : []);
         setCourses(Array.isArray(normalizedCourses) ? normalizedCourses : []);
         
-        // Set default course filter if not set
-        if ((Array.isArray(normalizedCourses) && normalizedCourses.length > 0) && !filters.courseId) {
-          setFilters(prev => ({
-            ...prev,
-            courseId: String(normalizedCourses[0].id)
-          }));
+        // Set default course for the create form if not set
+        if ((Array.isArray(normalizedCourses) && normalizedCourses.length > 0) && !form.courseId) {
           setForm(prev => ({ ...prev, courseId: String(normalizedCourses[0].id) }));
         }
       } catch (error) {
@@ -60,7 +68,8 @@ export default function TeacherAssignments() {
   const reloadAssignments = async () => {
     try {
       const data = await api.getTeacherAssignments();
-      setAssignments(data || []);
+      const normalized = Array.isArray(data) ? data : (data?.items || data?.assignments || []);
+      setAssignments(normalized);
     } catch (e) {
       // keep existing list on failure
     }
@@ -86,13 +95,15 @@ export default function TeacherAssignments() {
   const filteredAssignments = assignments.filter(assignment => {
     const now = new Date();
     const due = new Date(assignment.dueDate);
-    const isActive = due >= now;
+    const isFuture = due >= now;
     const matchesCourse = !filters.courseId || assignment.courseId === Number(filters.courseId);
     const matchesSearch =
       !filters.searchQuery ||
       assignment.title.toLowerCase().includes(filters.searchQuery.toLowerCase()) ||
       assignment.course?.name.toLowerCase().includes(filters.searchQuery.toLowerCase());
-    return isActive && matchesCourse && matchesSearch;
+    
+    if (showPast) return matchesCourse && matchesSearch;
+    return isFuture && matchesCourse && matchesSearch;
   });
 
   const handleFilterChange = (e) => {
@@ -140,18 +151,27 @@ export default function TeacherAssignments() {
       <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Assignments</h2>
-          <p className="mt-1 text-sm text-gray-500">Active assignments</p>
+          <p className="mt-1 text-sm text-gray-500">
+            {showPast ? 'All assignments' : 'Active assignments'}
+          </p>
         </div>
-        <button
-          type="button"
-          className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-          onClick={() => setShowCreate(true)}
-        >
-          Create Assignment
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPast(!showPast)}
+            className="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50"
+          >
+            {showPast ? 'Hide Overdue' : 'Show All'}
+          </button>
+          <button
+            type="button"
+            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+            onClick={() => setShowCreate(true)}
+          >
+            Create Assignment
+          </button>
+        </div>
       </div>
-
-      
 
       {/* Filters */}
       <div className="bg-white shadow overflow-hidden sm:rounded-lg">
@@ -292,8 +312,14 @@ export default function TeacherAssignments() {
                   if (!form.title || !form.dueDate || !form.courseId) {
                     throw new Error('Please fill all required fields');
                   }
+                  
+                  const dueObj = new Date(form.dueDate);
+                  if (dueObj < new Date()) {
+                    throw new Error('Due date cannot be in the past');
+                  }
+
                   // Normalize due date from datetime-local (local time) to ISO (UTC)
-                  const dueISO = new Date(form.dueDate).toISOString();
+                  const dueISO = dueObj.toISOString();
                   const created = await api.createAssignment({
                     title: form.title,
                     description: form.description || '',
@@ -311,8 +337,17 @@ export default function TeacherAssignments() {
                     courseId: String(created.courseId || form.courseId),
                     searchQuery: '',
                   }));
+                  // If the created assignment is in the past, show all assignments
+                  if (new Date(created.dueDate) < new Date()) {
+                    setShowPast(true);
+                  }
                   setShowCreate(false);
-                  setForm({ title: '', description: '', dueDate: '', courseId: '' });
+                  setForm({ 
+                    title: '', 
+                    description: '', 
+                    dueDate: getLocalISOString(new Date(Date.now() + 86400000)), 
+                    courseId: '' 
+                  });
                 } catch (err) {
                   setError(err?.response?.message || err?.message || 'Failed to create assignment');
                 } finally {
@@ -345,6 +380,7 @@ export default function TeacherAssignments() {
                   type="datetime-local"
                   className="w-full px-3 py-2 border rounded-md"
                   value={form.dueDate}
+                  min={getLocalISOString(new Date())}
                   onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
                   required
                 />
@@ -377,7 +413,7 @@ export default function TeacherAssignments() {
       {/* Manage Assignment Modal */}
       {showManage && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-white rounded-lg shadow-lg w-full max-w-md p-6">
+          <div className="bg-white rounded-lg shadow-lg w-full max-w-md p-6 overflow-y-auto max-h-[90vh]">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold">Manage Assignment{activeAssignment ? `: ${activeAssignment.title}` : ''}</h3>
               <button onClick={() => setShowManage(false)} className="text-gray-500 hover:text-gray-700">✕</button>
@@ -390,36 +426,48 @@ export default function TeacherAssignments() {
               </div>
             ) : (
               <div>
-                <h4 className="text-sm font-medium text-gray-700 mb-2">Submissions</h4>
-                <ul>
-                  {submissions.map((submission) => (
-                    <li key={submission.id} className="py-2">
-                      <div className="flex items-center">
-                        <div className="flex-shrink-0 h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center">
-                          <FiUser className="h-5 w-5 text-indigo-600" />
+                <h4 className="text-sm font-medium text-gray-700 mb-4">Submissions ({submissions.length})</h4>
+                {submissions.length === 0 ? (
+                    <div className="text-center py-8 text-gray-500">No submissions yet</div>
+                ) : (
+                    <ul className="space-y-4">
+                    {submissions.map((submission) => (
+                        <li key={submission.id} className="p-3 border rounded-lg bg-gray-50">
+                        <div className="flex items-center">
+                            <div className="flex-shrink-0 h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center">
+                            <FiUser className="h-5 w-5 text-indigo-600" />
+                            </div>
+                            <div className="ml-4">
+                            <h5 className="text-sm font-medium text-gray-900">{submission.student?.name}</h5>
+                            <p className="text-xs text-gray-500">{submission.student?.rollNo || submission.student?.email}</p>
+                            </div>
                         </div>
-                        <div className="ml-4">
-                          <h5 className="text-sm font-medium text-indigo-600">{submission.student?.name}</h5>
-                          <p className="text-sm text-gray-500">{submission.student?.email}</p>
+                        <div className="mt-2 flex flex-col gap-1">
+                            <div className="flex items-center text-xs text-gray-500">
+                                <FiCalendar className="mr-1.5 h-3.5 w-3.5" />
+                                Submitted {new Date(submission.submittedAt).toLocaleString()}
+                            </div>
+                            {submission.fileUrl && (
+                                <a 
+                                    href={getFileUrl(submission.fileUrl)} 
+                                    target="_blank" 
+                                    rel="noopener noreferrer" 
+                                    className="inline-flex items-center text-xs font-medium text-indigo-600 hover:text-indigo-500 mt-1"
+                                >
+                                    <FiFileText className="mr-1.5 h-3.5 w-3.5" />
+                                    View File
+                                </a>
+                            )}
+                            {submission.note && (
+                                <p className="mt-2 text-xs text-gray-600 italic border-l-2 border-gray-200 pl-2">
+                                    "{submission.note}"
+                                </p>
+                            )}
                         </div>
-                      </div>
-                      <div className="mt-2 flex items-center text-sm text-gray-500">
-                        <FiCalendar className="flex-shrink-0 mr-1.5 h-4 w-4 text-gray-400" />
-                        Submitted {formatDate(submission.submittedAt)}
-                      </div>
-                      <div className="mt-2 flex items-center text-sm text-gray-500">
-                        <FiFileText className="flex-shrink-0 mr-1.5 h-4 w-4 text-gray-400" />
-                        {submission.fileUrl ? (
-                          <a href={getFileUrl(submission.fileUrl)} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:text-indigo-700">
-                            View submission
-                          </a>
-                        ) : (
-                          <span>No file submitted</span>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                        </li>
+                    ))}
+                    </ul>
+                )}
               </div>
             )}
           </div>

@@ -9,7 +9,11 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showModal, setShowModal] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [modalData, setModalData] = useState({ title: '', items: [], loading: false });
+  const [createForm, setCreateForm] = useState({ name: '', email: '', password: '', role: 'teacher' });
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
 
   useEffect(() => {
     const load = async () => {
@@ -61,6 +65,24 @@ export default function AdminDashboard() {
       setModalData({ title: type, items: [], loading: false });
     }
   };
+  const handleCreateUser = async (e) => {
+    e.preventDefault();
+    setCreating(true);
+    setCreateError('');
+    try {
+      await api.adminCreateUser(createForm);
+      setShowCreateModal(false);
+      setCreateForm({ name: '', email: '', password: '', role: 'teacher' });
+      // Refresh stats
+      const d = await api.getAdminStats();
+      setStats(d);
+    } catch (e) {
+      setCreateError(e?.response?.message || e?.message || 'Failed to create user');
+    } finally {
+      setCreating(false);
+    }
+  };
+
 
   if (loading) {
     return (
@@ -107,6 +129,13 @@ export default function AdminDashboard() {
             title="Refresh"
           >
             <FiRefreshCw className="h-5 w-5 text-gray-600" />
+          </button>
+          <button 
+            onClick={() => setShowCreateModal(true)} 
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white hover:from-indigo-600 hover:to-purple-700 transition-all shadow-md hover:shadow-lg"
+          >
+            <FiUser className="h-5 w-5" />
+            <span className="hidden sm:inline font-medium">Add User</span>
           </button>
           <button 
             onClick={logout} 
@@ -165,6 +194,85 @@ export default function AdminDashboard() {
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setShowCreateModal(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-gradient-to-r from-indigo-500 to-purple-600 p-6 text-white text-center">
+              <h3 className="text-2xl font-bold italic tracking-tight">Create New User</h3>
+              <p className="text-indigo-100 text-sm mt-1">Add a new teacher or student account</p>
+            </div>
+            <form onSubmit={handleCreateUser} className="p-6 space-y-4">
+              {createError && (
+                <div className="p-3 bg-red-50 text-red-600 text-sm rounded-xl border border-red-100">
+                  {createError}
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Full Name</label>
+                <input 
+                  type="text" 
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all placeholder-gray-400"
+                  placeholder="e.g. John Doe"
+                  value={createForm.name}
+                  onChange={e => setCreateForm({...createForm, name: e.target.value})}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Email Address</label>
+                <input 
+                  type="email" 
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all placeholder-gray-400"
+                  placeholder="teacher@example.com"
+                  value={createForm.email}
+                  onChange={e => setCreateForm({...createForm, email: e.target.value})}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Password</label>
+                <input 
+                  type="password" 
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all placeholder-gray-400"
+                  placeholder="Min 6 characters"
+                  value={createForm.password}
+                  onChange={e => setCreateForm({...createForm, password: e.target.value})}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Account Type</label>
+                <select 
+                  className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all appearance-none bg-white font-medium text-gray-700"
+                  value={createForm.role}
+                  onChange={e => setCreateForm({...createForm, role: e.target.value})}
+                >
+                  <option value="teacher">Teacher</option>
+                  <option value="student">Student</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+              <div className="flex gap-3 pt-4">
+                <button 
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 font-semibold hover:bg-gray-50 transition-all"
+                >
+                  Cancel
+                </button>
+                <button 
+                  type="submit"
+                  disabled={creating}
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-semibold hover:from-indigo-600 hover:to-purple-700 transition-all shadow-md disabled:opacity-50"
+                >
+                  {creating ? 'Creating...' : 'Create User'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

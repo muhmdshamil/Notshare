@@ -18,42 +18,9 @@ export default function TeacherStudents() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Fetch students first
-        const token = localStorage.getItem('token');
-        const response = await fetch('http://localhost:4000/api/teacher/students', {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          }
-        });
-        
-        if (!response.ok) {
-          throw new Error('Failed to fetch students');
-        }
-        
-        const studentData = await response.json();
-        
-        // Create a map to store unique students (in case they're enrolled in multiple courses)
-        const studentsMap = new Map();
-        
-        studentData.forEach(student => {
-          if (!studentsMap.has(student.id)) {
-            studentsMap.set(student.id, {
-              ...student,
-              courses: [student.course]
-            });
-          } else {
-            // If student already exists, just add the course
-            const existing = studentsMap.get(student.id);
-            if (!existing.courses.some(c => c.id === student.course.id)) {
-              existing.courses.push(student.course);
-            }
-          }
-        });
-        
-        setUniqueStudents(studentsMap);
-        setStudents(Array.from(studentsMap.values()));
+        // Fetch students using the api helper
+        const studentData = await api.getMyStudents();
+        setStudents(studentData || []);
         
         // Fetch departments for filters
         const depts = await api.getDepartments();
@@ -80,7 +47,7 @@ export default function TeacherStudents() {
     fetchData();
   }, []);
 
-  const filteredStudents = Array.from(uniqueStudents.values()).filter(student => {
+  const filteredStudents = students.filter(student => {
     const matchesSearch = 
       student.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       student.email?.toLowerCase().includes(searchQuery.toLowerCase());
@@ -100,6 +67,7 @@ export default function TeacherStudents() {
       </div>
     );
   }
+
 
   return (
     <div className="space-y-6">
@@ -166,7 +134,7 @@ export default function TeacherStudents() {
                 <tr>
                   <th scope="col" className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider">Name</th>
                   <th scope="col" className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider">Email</th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider">Enrolled</th>
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider">Academic Phase</th>
                   <th scope="col" className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider">Courses</th>
                   <th scope="col" className="px-6 py-4" />
                 </tr>
@@ -174,29 +142,32 @@ export default function TeacherStudents() {
               <tbody className="bg-white divide-y divide-gray-200">
                 {filteredStudents.map((student) => (
                   <tr key={student.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 flex items-center">
-                      <span className="inline-flex items-center justify-center h-8 w-8 rounded-full bg-indigo-100 mr-3">
-                        <FiUser className="h-4 w-4 text-indigo-600" />
-                      </span>
-                      {student.name}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center">
+                        <div className="flex-shrink-0 h-8 w-8 rounded-full bg-indigo-100 flex items-center justify-center">
+                          <FiUser className="h-4 w-4 text-indigo-600" />
+                        </div>
+                        <div className="ml-3">
+                          <div className="text-sm font-medium text-gray-900">{student.name}</div>
+                        </div>
+                      </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 flex items-center">
-                      <FiMail className="mr-1.5 h-4 w-4 text-gray-400" />
-                      {student.email}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center text-sm text-gray-700">
+                        <FiMail className="mr-1.5 h-4 w-4 text-gray-400" />
+                        {student.email}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                      <FiCalendar className="inline mr-1 text-gray-400" />
-                      {new Date(student.enrolledAt).toLocaleDateString()}
+                      <div className="flex flex-col">
+                        <span className="font-medium text-gray-900">{student.department}</span>
+                        <span className="text-xs text-gray-500">{student.semester}</span>
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                         {student.courses?.length || 0} {student.courses?.length === 1 ? 'course' : 'courses'}
                       </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm">
-                      <button className="inline-flex items-center px-3 py-1.5 border border-transparent text-sm leading-4 font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-                        View
-                      </button>
                     </td>
                   </tr>
                 ))}

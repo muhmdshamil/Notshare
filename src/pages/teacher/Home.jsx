@@ -7,29 +7,26 @@ export default function TeacherHome() {
     courses: 0,
     students: 0,
     assignments: 0,
-    materials: 0
+    notes: 0,
+    questionPapers: 0,
+    videos: 0
   });
   const [loading, setLoading] = useState(true);
-  const [recentActivity, setRecentActivity] = useState([]);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
-        // Fetch dashboard statistics
-        const [statsRes, activityRes] = await Promise.all([
-          api.get('/teacher/dashboard/stats'),
-          api.get('/teacher/activity')
-        ]);
+        const statsRes = await api.getTeacherStats();
         
         setStats({
-          courses: statsRes.courses || 0,
-          students: statsRes.students || 0,
-          assignments: statsRes.assignments || 0,
-          materials: statsRes.materials || 0
+          courses: statsRes.myCourses || 0,
+          students: statsRes.totalStudents || 0,
+          assignments: statsRes.myAssignments || 0,
+          notes: statsRes.myNotes || 0,
+          questionPapers: statsRes.myQuestionPapers || 0,
+          videos: statsRes.myPracticeVideos || 0
         });
-        
-        setRecentActivity(activityRes || []);
       } catch (error) {
         console.error('Error fetching dashboard data:', error);
       } finally {
@@ -40,7 +37,7 @@ export default function TeacherHome() {
     fetchDashboardData();
   }, []);
 
-  const StatCard = ({ icon: Icon, title, value, color = 'indigo' }) => (
+  const StatCard = ({ icon: Icon, title, value, color = 'indigo', link = '#' }) => (
     <div className="bg-white overflow-hidden shadow rounded-lg">
       <div className="p-5">
         <div className="flex items-center">
@@ -61,7 +58,7 @@ export default function TeacherHome() {
       </div>
       <div className="bg-gray-50 px-5 py-3">
         <div className="text-sm">
-          <a href="#" className="font-medium text-indigo-600 hover:text-indigo-500">
+          <a href={link} className="font-medium text-indigo-600 hover:text-indigo-500">
             View all
           </a>
         </div>
@@ -79,93 +76,59 @@ export default function TeacherHome() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard 
           icon={FiBook} 
           title="Total Courses" 
           value={stats.courses} 
-          color="indigo" 
+          color="indigo"
+          link="/teacher/courses" 
         />
         <StatCard 
           icon={FiUsers} 
           title="Students" 
           value={stats.students} 
           color="green" 
+          link="/teacher/students"
         />
         <StatCard 
           icon={FiFileText} 
           title="Assignments" 
           value={stats.assignments} 
           color="yellow" 
+          link="/teacher/assignments"
+        />
+        <StatCard 
+          icon={FiFileText} 
+          title="My Notes" 
+          value={stats.notes} 
+          color="blue" 
+          link="/teacher/notes"
+        />
+        <StatCard 
+          icon={FiFileText} 
+          title="Question Papers" 
+          value={stats.questionPapers} 
+          color="orange" 
+          link="/teacher/question-papers"
         />
         <StatCard 
           icon={FiUpload} 
-          title="Materials" 
-          value={stats.materials} 
+          title="Practice Videos" 
+          value={stats.videos} 
           color="purple" 
+          link="/teacher/practice-videos"
         />
-      </div>
-
-      {/* Recent Activity */}
-      <div className="bg-white shadow overflow-hidden sm:rounded-lg">
-        <div className="px-4 py-5 sm:px-6">
-          <h3 className="text-lg leading-6 font-medium text-gray-900">
-            Recent Activity
-          </h3>
-          <p className="mt-1 max-w-2xl text-sm text-gray-500">
-            Your recent teaching activities and updates
-          </p>
-        </div>
-        <div className="border-t border-gray-200">
-          {loading ? (
-            <div className="p-6 text-center text-gray-500">
-              Loading activities...
-            </div>
-          ) : recentActivity.length > 0 ? (
-            <ul className="divide-y divide-gray-200">
-              {recentActivity.map((activity) => (
-                <li key={activity.id} className="px-4 py-4 sm:px-6">
-                  <div className="flex items-center">
-                    <div className="flex-shrink-0">
-                      <div className="h-8 w-8 rounded-full bg-indigo-100 flex items-center justify-center">
-                        {activity.type === 'assignment' ? (
-                          <FiFileText className="h-4 w-4 text-indigo-600" />
-                        ) : activity.type === 'material' ? (
-                          <FiUpload className="h-4 w-4 text-indigo-600" />
-                        ) : (
-                          <FiCalendar className="h-4 w-4 text-indigo-600" />
-                        )}
-                      </div>
-                    </div>
-                    <div className="ml-4">
-                      <p className="text-sm font-medium text-gray-900">
-                        {activity.title}
-                      </p>
-                      <p className="text-sm text-gray-500">{activity.description}</p>
-                    </div>
-                    <div className="ml-auto text-sm text-gray-500">
-                      {new Date(activity.date).toLocaleDateString()}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="p-6 text-center text-gray-500">
-              No recent activities found
-            </div>
-          )}
-        </div>
       </div>
 
       {/* Quick Actions */}
       <div className="bg-white shadow overflow-hidden sm:rounded-lg">
-        <div className="px-4 py-5 sm:px-6">
+        <div className="px-4 py-5 sm:px-6 border-b border-gray-200">
           <h3 className="text-lg leading-6 font-medium text-gray-900">
             Quick Actions
           </h3>
         </div>
-        <div className="border-t border-gray-200 p-6">
+        <div className="p-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <a
               href="/teacher/upload"
@@ -179,7 +142,7 @@ export default function TeacherHome() {
               <div className="flex-1 min-w-0">
                 <span className="absolute inset-0" aria-hidden="true" />
                 <p className="text-sm font-medium text-gray-900">Upload Material</p>
-                <p className="text-sm text-gray-500 truncate">Share study materials with students</p>
+                <p className="text-sm text-gray-500 truncate">Share study materials</p>
               </div>
             </a>
 
@@ -194,8 +157,8 @@ export default function TeacherHome() {
               </div>
               <div className="flex-1 min-w-0">
                 <span className="absolute inset-0" aria-hidden="true" />
-                <p className="text-sm font-medium text-gray-900">Create Assignment</p>
-                <p className="text-sm text-gray-500 truncate">Set up a new assignment</p>
+                <p className="text-sm font-medium text-gray-900">Manage Assignments</p>
+                <p className="text-sm text-gray-500 truncate">View and create assignments</p>
               </div>
             </a>
 
@@ -227,7 +190,7 @@ export default function TeacherHome() {
               <div className="flex-1 min-w-0">
                 <span className="absolute inset-0" aria-hidden="true" />
                 <p className="text-sm font-medium text-gray-900">My Courses</p>
-                <p className="text-sm text-gray-500 truncate">View and manage your courses</p>
+                <p className="text-sm text-gray-500 truncate">Manage your courses</p>
               </div>
             </a>
           </div>

@@ -11,25 +11,34 @@ export default function StudentAssignments() {
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [showPast, setShowPast] = useState(false);
+  const [showPast, setShowPast] = useState(true);
 
   const load = async () => {
     setLoading(true);
     try {
       setError('');
-      const data = await api.getStudentAssignments();
-      const normalized = Array.isArray(data)
-        ? data
-        : (data?.items || data?.assignments || data?.data || data?.result || data?.rows || []);
-      const list = Array.isArray(normalized) ? normalized : [];
+      const response = await api.getStudentAssignments();
+      console.log('DEBUG: Student Assignments API Response:', response);
+      
+      let list = [];
+      if (Array.isArray(response)) {
+        list = response;
+      } else if (response && typeof response === 'object') {
+        list = response.items || response.assignments || response.data || response.result || [];
+      }
+
+      console.log('DEBUG: Normalized list length:', list.length);
+
       const mapped = list.map((it) => ({
-        id: it.id || it._id || it.assignmentId,
-        title: it.title || it.name || 'Untitled',
-        description: it.description || it.details || '',
-        dueDate: it.dueDate || it.due_date || it.due_at || it.deadline,
-        course: it.course || (it.courseName ? { name: it.courseName } : undefined),
-        submissions: it.submissions || (it.userSubmission ? [it.userSubmission] : (it.submitted ? [{}] : [])),
+        id: it.id || it._id || Math.random(),
+        title: it.title || it.name || 'Untitled Assignment',
+        description: it.description || '',
+        dueDate: it.dueDate || it.due_date || it.due_at,
+        course: it.course || { name: 'Unknown Course' },
+        submissions: it.submissions || [],
       }));
+      
+      console.log('DEBUG: Final mapped assignments:', mapped);
       setAssignments(mapped);
     } catch (e) {
       setError(e?.response?.message || e?.message || 'Failed to load assignments');
@@ -122,7 +131,7 @@ export default function StudentAssignments() {
           <ul className="divide-y divide-gray-200">
             {visibleAssignments.map((a) => {
               const submitted = a.submissions && a.submissions.length > 0;
-              const overdue = new Date(a.dueDate) < new Date();
+              const overdue = !submitted && new Date(a.dueDate) < new Date();
               return (
                 <li key={a.id || a._id} className="hover:bg-gray-50">
                   <div className="px-4 py-4 sm:px-6">

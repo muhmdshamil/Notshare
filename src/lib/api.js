@@ -33,7 +33,7 @@ const withAuthHeaders = (extra = {}) => ({
  */
 async function request(path, { method = 'GET', body, headers = {}, ...opts } = {}) {
   const url = path.startsWith('http') ? path : `${BASE}${path}`;
-  
+
   const requestOptions = {
     method,
     headers: {
@@ -64,16 +64,16 @@ async function request(path, { method = 'GET', body, headers = {}, ...opts } = {
 
   try {
     const response = await fetch(url, requestOptions);
-    
+
     // Handle 401 Unauthorized
     if (response.status === 401) {
       clearToken();
       window.dispatchEvent(new Event('auth:required'));
       const errorData = await response.json().catch(() => ({}));
-      throw { 
-        status: 401, 
+      throw {
+        status: 401,
         message: errorData.error || 'Unauthorized',
-        response: errorData 
+        response: errorData
       };
     }
 
@@ -127,15 +127,15 @@ const upload = (path, formData, opts = {}) => request(path, { method: 'POST', bo
 // API methods
 const api = {
   // Auth
-  login: (email, password) => 
+  login: (email, password) =>
     post('/auth/login', { email, password }),
 
   register: ({ name, email, password, rollNo, batch, departmentId, semesterId }) => {
     console.log('API Register:', { name, email, password: '***', rollNo, batch, departmentId, semesterId });
-    return post('/auth/register', { 
-      name, 
-      email, 
-      password, 
+    return post('/auth/register', {
+      name,
+      email,
+      password,
       rollNo,
       batch,
       departmentId,
@@ -150,12 +150,12 @@ const api = {
 
   // Departments
   getDepartments: () => get('/departments'),
-  
+
   createDepartment: (name) => post('/departments', { name }),
 
   // Semesters
   getSemesters: (departmentId) => get(`/departments/${departmentId}/semesters`),
-    
+
   createSemester: (departmentId, name, year) => post(`/departments/${departmentId}/semesters`, { name, year }),
 
   // Question Papers
@@ -174,15 +174,16 @@ const api = {
 
   // User
   getProfile: () => get('/auth/me'),
-  
+
   updateProfile: (userData) => put('/auth/me', userData),
 
   // Teacher Stats (dashboard)
   getTeacherStats: () => get('/teacher/stats'),
+  getAllTeachers: () => get('/teacher/all'),
 
   // Teacher Courses
   getTeacherCourses: () => get('/teacher/courses'),
-  createCourse: ({ name, code, departmentId, semesterId, videoUrl }) => 
+  createCourse: ({ name, code, departmentId, semesterId, videoUrl }) =>
     post('/teacher/courses', { name, code, departmentId, semesterId, ...(videoUrl ? { videoUrl } : {}) }),
   getTeacherCourse: (id) => get(`/teacher/courses/${id}`),
 
@@ -191,7 +192,7 @@ const api = {
 
   // Reviews
   getReviews: () => get('/reviews'),
-  createReview: ({ title, content, rating }) => post('/reviews', { title, content, rating }),
+  createReview: ({ title, content, rating, teacherId }) => post('/reviews', { title, content, rating, teacherId }),
 
   // Assignments (Teacher)
   getTeacherAssignments: () => get('/teacher/assignments'),
@@ -201,12 +202,18 @@ const api = {
   // Assignments (Student)
   getStudentAssignments: () => get('/assignments'),
   submitAssignment: (assignmentId, { fileUrl, note }) => post(`/assignments/${assignmentId}/submissions`, { fileUrl, note }),
+  // Student Stats
+  getStudentStats: () => get('/students/stats'),
+
   // Admin
   getAdminStats: () => get('/admin/stats'),
   getAdminUsers: (role) => get(`/admin/users`, { params: { role } }),
   getAdminSemesters: () => get('/admin/semesters'),
   getAdminAssignments: () => get('/admin/assignments'),
   getAdminSubmissions: () => get('/admin/submissions'),
+  adminCreateUser: (userData) => post('/admin/users', userData),
+  getMyStudents: () => get('/teacher/students'),
+  get: get,
 };
 
 // Export API and auth helpers

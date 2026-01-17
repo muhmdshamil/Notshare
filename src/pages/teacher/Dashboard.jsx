@@ -56,6 +56,7 @@ export default function TeacherDashboard() {
           {/* Logo */}
           <div className="flex items-center justify-between h-16 px-4 bg-indigo-800">
             <Link to="/teacher" className="flex items-center space-x-2">
+              <img src="/logo.png" alt="Logo" className="h-10 w-10 rounded-full bg-white p-0.5" />
               <span className="text-xl font-bold">Teacher Portal</span>
             </Link>
             <button

@@ -42,6 +42,7 @@ export default function Login() {
   const [mode, setMode] = useState('login');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -125,6 +126,7 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setSuccess('');
     
     try {
       const { email, password } = formData;
@@ -157,6 +159,7 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setSuccess('');
     
     try {
       const { name, email, password, departmentId, semesterId, batch } = formData;
@@ -194,7 +197,7 @@ export default function Login() {
         });
         
         // Show success message and switch to login
-        setError('Registration successful! Please login with your credentials.');
+        setSuccess('Registration successful! Please login with your credentials.');
         setMode('login');
       } else {
         throw new Error('Registration failed: No token received');
@@ -270,6 +273,7 @@ export default function Login() {
               </div>
 
               {error && <div className="text-red-500 text-sm mb-3 text-center">{error}</div>}
+              {success && <div className="text-green-600 text-sm font-medium mb-3 text-center bg-green-50 py-2 rounded-full border border-green-200">{success}</div>}
 
               {mode==='login' ? (
                 <form onSubmit={handleLogin} className="grid gap-4">
