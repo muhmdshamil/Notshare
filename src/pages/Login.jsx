@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { setToken, decodeToken } from '../lib/auth';
 
+
 // Password visibility toggle component
 const PasswordInput = ({ name, placeholder, value, onChange }) => {
   const [showPassword, setShowPassword] = useState(false);
@@ -221,7 +222,7 @@ export default function Login() {
       {/* Image Section - Takes full height on mobile, half width on desktop */}
       <div className="w-full md:w-1/2 h-64 md:h-auto relative overflow-hidden">
         <img
-          src={`/login/${mode === 'login' ? '2.webp' : 'rg.jpg'}`}
+          src={mode === 'login' ? '/login/2.webp' : '/login/Reg.jpg'}
           alt={mode === 'login' ? 'Login' : 'Register'}
           className="w-full h-full object-cover md:object-center"
           style={{
